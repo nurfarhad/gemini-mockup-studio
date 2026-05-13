@@ -1,6 +1,18 @@
 
 import React, { useRef, useState } from 'react';
-import { FileWithPreview } from '../types';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Upload, 
+  Sparkles, 
+  X, 
+  Maximize2, 
+  Plus, 
+  Image as ImageIcon,
+  CloudUpload,
+  Search,
+  Move
+} from 'lucide-react';
+import { FileWithPreview, DesignStyle } from '../types';
 import { processFile, base64ToFile } from '../utils/fileUtils';
 import { generateReferenceImage, generateDesignImage } from '../services/geminiService';
 import { Button } from './Button';
@@ -14,8 +26,8 @@ interface ImageUploaderProps {
   onClear: () => void;
   allowMultiple?: boolean;
   allowGeneration?: boolean;
-  onOpenCanvas?: () => void; // Callback for spatial editor
-  isDesignLayer?: boolean; // Flag to enable design specific features
+  onOpenCanvas?: () => void;
+  isDesignLayer?: boolean;
 }
 
 export const ImageUploader: React.FC<ImageUploaderProps> = ({ 
@@ -32,6 +44,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'upload' | 'generate'>('upload');
   const [prompt, setPrompt] = useState("");
+  const [selectedStyle, setSelectedStyle] = useState<DesignStyle>(DesignStyle.VECTOR);
   const [isGenerating, setIsGenerating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -71,7 +84,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
     try {
       let base64;
       if (isDesignLayer) {
-        base64 = await generateDesignImage(prompt);
+        base64 = await generateDesignImage(prompt, selectedStyle);
       } else {
         base64 = await generateReferenceImage(prompt);
       }
@@ -88,7 +101,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
       setPrompt("");
     } catch (e) {
       console.error(e);
-      alert("Failed to generate image.");
+      alert("failed to generate image.");
     } finally {
       setIsGenerating(false);
     }
@@ -102,136 +115,171 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
 
   return (
     <div className="flex flex-col gap-3 group">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest pl-1">{label}</span>
+      <div className="flex items-center justify-between px-1">
+        <span className="text-[10px] font-bold text-white/50 tracking-[0.2em] uppercase">{label}</span>
         {allowGeneration && (
-          <div className="flex bg-black/40 rounded-lg p-1 border border-white/5">
+          <div className="flex bg-[#08090a] rounded-full p-1 border border-white/10 shadow-inner">
             <button
               onClick={() => setActiveTab('upload')}
-              className={`px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-md transition-all ${
-                activeTab === 'upload' ? 'bg-white/10 text-white shadow-sm' : 'text-slate-500 hover:text-slate-300'
+              className={`px-4 py-1.5 text-[10px] font-black tracking-widest rounded-full transition-all flex items-center gap-2 ${
+                activeTab === 'upload' ? 'bg-white/10 text-white shadow-xl border border-white/10' : 'text-white/40 hover:text-white'
               }`}
             >
-              Upload
+              <CloudUpload size={12} />
+              upload
             </button>
             <button
               onClick={() => setActiveTab('generate')}
-              className={`px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-md transition-all ${
-                activeTab === 'generate' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-300'
+              className={`px-4 py-1.5 text-[10px] font-black tracking-widest rounded-full transition-all flex items-center gap-2 ${
+                activeTab === 'generate' ? 'bg-violet-600 text-white shadow-xl border border-white/20' : 'text-white/40 hover:text-white'
               }`}
             >
-              AI Gen
+              <Sparkles size={12} />
+              ai studio
             </button>
           </div>
         )}
       </div>
 
-      {activeTab === 'generate' ? (
-        <div className="w-full h-48 rounded-xl border border-white/10 bg-[#0b0f19]/50 p-3 flex flex-col gap-3 backdrop-blur-sm transition-all focus-within:border-indigo-500/50 focus-within:bg-[#0b0f19]">
-          <textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder={isDesignLayer ? "Describe the design, logo, or pattern..." : "Describe the product scene..."}
-            className="w-full flex-1 bg-transparent border-none text-sm text-slate-200 placeholder-slate-600 focus:ring-0 resize-none"
-          />
-          <Button 
-            onClick={handleAIAction} 
-            disabled={!prompt.trim() || isGenerating}
-            isLoading={isGenerating}
-            size="sm"
-            variant="glow"
-            className="w-full"
-          >
-            Generate {isDesignLayer ? "Design" : "Scene"}
-          </Button>
-        </div>
-      ) : (
-        <div 
-          onClick={displayFiles.length === 0 || allowMultiple ? handleDivClick : undefined}
-          className={`
-            relative w-full h-48 rounded-xl border transition-all duration-300 ease-in-out
-            flex flex-col overflow-hidden
-            ${displayFiles.length > 0
-              ? 'border-white/10 bg-black/20 cursor-default' 
-              : 'border-white/10 border-dashed bg-white/[0.02] hover:bg-white/[0.05] hover:border-indigo-500/50 cursor-pointer items-center justify-center'
-            }
-          `}
-        >
-          <input 
-            type="file" 
-            ref={inputRef} 
-            className="hidden" 
-            accept="image/*" 
-            multiple={allowMultiple}
-            onChange={handleFileChange}
-          />
+      <div className="relative overflow-hidden min-h-[160px]">
+        <AnimatePresence mode="wait">
+          {activeTab === 'generate' ? (
+            <motion.div 
+              key="generate"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="w-full h-auto rounded-[28px] border border-white/10 bg-[#121315] p-5 flex flex-col gap-4 shadow-xl transition-all focus-within:border-violet-500/40"
+            >
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={isDesignLayer ? "describe the pattern (e.g. 'geometric minimalist logo, blue and white')" : "describe the scene (e.g. 'coffee cup on a marble table with morning sun')"}
+                className="w-full min-h-[90px] bg-transparent border-none text-sm text-white placeholder-white/15 focus:ring-0 resize-none leading-relaxed"
+              />
+              
+              <div className="flex items-center gap-3">
+                {isDesignLayer && (
+                  <select 
+                      value={selectedStyle}
+                      onChange={(e) => setSelectedStyle(e.target.value as DesignStyle)}
+                      className="flex-1 bg-[#131314] border border-white/5 rounded-xl px-3 py-2 text-xs text-[#e3e3e3] outline-none focus:border-violet-500/50"
+                  >
+                      {Object.values(DesignStyle).map(style => (
+                          <option key={style} value={style}>{style}</option>
+                      ))}
+                  </select>
+                )}
 
-          {displayFiles.length > 0 ? (
-            <div className={`w-full h-full p-2 overflow-y-auto custom-scrollbar ${allowMultiple ? 'grid grid-cols-2 gap-2' : 'flex items-center justify-center relative'}`}>
-              {displayFiles.map((fileItem, idx) => (
-                <div key={idx} className="relative group/item w-full h-full rounded-lg overflow-hidden border border-white/10 bg-black/50">
-                  <img 
-                    src={fileItem.previewUrl} 
-                    alt={`Selected ${idx}`} 
-                    className="w-full h-full object-contain"
-                  />
-                  <div className="absolute inset-0 bg-black/0 group-hover/item:bg-black/40 transition-colors flex items-center justify-center opacity-0 group-hover/item:opacity-100 gap-2">
-                     <button 
+                <Button 
+                  onClick={handleAIAction} 
+                  disabled={!prompt.trim() || isGenerating}
+                  isLoading={isGenerating}
+                  size="sm"
+                  className="flex-1"
+                >
+                  generate
+                </Button>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div 
+              key="upload"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              onClick={displayFiles.length === 0 || allowMultiple ? handleDivClick : undefined}
+              className={`
+                relative w-full h-[200px] rounded-[32px] border transition-all duration-500 ease-out 
+                flex flex-col group/uploader hover-glow overflow-hidden
+                ${displayFiles.length > 0
+                  ? 'border-white/10 bg-[#08090a] cursor-default' 
+                  : 'border-white/10 border-dashed bg-white/[0.04] hover:bg-white/[0.06] hover:border-violet-500/40 cursor-pointer items-center justify-center shadow-2xl'
+                }
+              `}
+            >
+              {/* Subtle top light catch for empty state */}
+              {displayFiles.length === 0 && (
+                <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent opacity-0 group-hover/uploader:opacity-100 transition-opacity pointer-events-none" />
+              )}
+
+              <input 
+                type="file" 
+                ref={inputRef} 
+                className="hidden" 
+                accept="image/*" 
+                multiple={allowMultiple}
+                onChange={handleFileChange}
+              />
+
+              {displayFiles.length > 0 ? (
+                <div className={`w-full h-full p-2.5 overflow-hidden ${allowMultiple ? 'grid grid-cols-2 gap-2 content-start overflow-y-auto no-scrollbar' : 'flex items-center justify-center relative'}`}>
+                  {displayFiles.map((fileItem, idx) => (
+                    <motion.div 
+                      key={idx} 
+                      layout
+                      initial={{ scale: 0.9, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      className="relative group/item w-full h-full rounded-2xl overflow-hidden border border-white/5 bg-black/40 shadow-inner"
+                    >
+                      <img 
+                        src={fileItem.previewUrl} 
+                        alt={`Selected ${idx}`} 
+                        className="w-full h-full object-contain p-2"
+                      />
+                      <div className="absolute inset-0 bg-black/40 backdrop-blur-[4px] transition-opacity flex items-center justify-center opacity-0 group-hover/item:opacity-100 gap-2.5">
+                         <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemove(idx);
+                          }}
+                          className="bg-red-500/90 hover:bg-red-600 active:bg-red-700 text-white p-2.5 rounded-full shadow-2xl transition-fast active:shadow-inner"
+                          title="remove image"
+                        >
+                          <X size={16} />
+                        </button>
+                        {onOpenCanvas && !allowMultiple && (
+                            <button 
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenCanvas();
+                                }}
+                                className="bg-violet-600/90 hover:bg-violet-500 active:bg-violet-700 text-white p-2.5 rounded-full shadow-2xl transition-fast active:shadow-inner"
+                                title="spatial transformation"
+                            >
+                               <Move size={16} />
+                            </button>
+                        )}
+                      </div>
+                    </motion.div>
+                  ))}
+                  {allowMultiple && (
+                    <div 
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleRemove(idx);
+                        inputRef.current?.click();
                       }}
-                      className="bg-red-500/80 hover:bg-red-600 text-white p-2 rounded-full backdrop-blur-md shadow-lg"
-                      title="Remove Image"
+                      className="aspect-square rounded-2xl border border-dashed border-white/10 hover:border-white/20 hover:bg-white/5 active:bg-white/10 flex flex-col items-center justify-center cursor-pointer transition-fast"
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                    {onOpenCanvas && !allowMultiple && (
-                        <button 
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onOpenCanvas();
-                            }}
-                            className="bg-indigo-500/80 hover:bg-indigo-600 text-white p-2 rounded-full backdrop-blur-md shadow-lg"
-                            title="Position / Edit Canvas"
-                        >
-                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-                           </svg>
-                        </button>
-                    )}
-                  </div>
+                      <Plus size={20} className="text-violet-300" />
+                    </div>
+                  )}
                 </div>
-              ))}
-              {allowMultiple && (
-                <div 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    inputRef.current?.click();
-                  }}
-                  className="aspect-square rounded-lg border border-dashed border-white/20 flex flex-col items-center justify-center cursor-pointer hover:bg-white/5 transition-colors"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-slate-500">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center p-6 transition-fast">
+                  <div className="w-14 h-14 rounded-[20px] bg-gradient-to-br from-white/10 to-transparent border border-white/10 flex items-center justify-center mb-4 text-white shadow-inner transition-fast">
+                     <ImageIcon size={28} strokeWidth={1.5} />
+                  </div>
+                  <p className="text-sm font-semibold text-white tracking-tight">select {label}</p>
+                  <p className="text-[10px] text-[#a0a0a5] mt-1.5 leading-relaxed max-w-[200px] font-medium tracking-widest">
+                    ai surface synergy
+                  </p>
                 </div>
               )}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center text-center p-4">
-              <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform text-indigo-400 shadow-lg shadow-indigo-900/20">
-                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-                </svg>
-              </div>
-              <p className="text-sm font-medium text-slate-300">Drop {label} here</p>
-              <p className="text-[10px] text-slate-500 mt-1 max-w-[90%]">{description}</p>
-            </div>
+            </motion.div>
           )}
-        </div>
-      )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 };

@@ -1,5 +1,6 @@
 {
   "name": "Mockup Studio",
   "description": "A professional AI-powered mockup generator using Gemini 2.5 Flash. Upload your design and a reference object to create product shots.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": []
 }

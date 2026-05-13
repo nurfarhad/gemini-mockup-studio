@@ -1,16 +1,39 @@
 
 import { GoogleGenAI, Chat, FunctionDeclaration, Type } from "@google/genai";
-import { MockupSettings, FileWithPreview, ModelTier } from '../types';
+import { MockupSettings, FileWithPreview, ModelTier, DesignStyle } from '../types';
+
+const getClient = () => {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
+    if (!apiKey) throw new Error("API Key is missing.");
+    return new GoogleGenAI({ apiKey });
+}
+
+export const enhancePrompt = async (originalPrompt: string): Promise<string> => {
+    const ai = getClient();
+    try {
+        const response = await ai.models.generateContent({
+            model: 'gemini-3-flash-preview',
+            contents: `you are an expert prompt engineer for ai image generators.
+            rewrite the following prompt to be more descriptive, focusing on lighting, texture, camera angle, and realism for a product photography shot. 
+            keep it concise but impactful. do not use markdown.
+            
+            original prompt: "${originalPrompt}"
+            
+            return only the enhanced prompt text.`
+        });
+        return response.text?.trim() || originalPrompt;
+    } catch (e) {
+        console.error("Enhance prompt failed", e);
+        return originalPrompt;
+    }
+};
 
 export const generateMockup = async (
   designImage: FileWithPreview,
   referenceImages: FileWithPreview[], 
   settings: MockupSettings
 ): Promise<string[]> => {
-  const apiKey = process.env.API_KEY;
-  if (!apiKey) throw new Error("API Key is missing.");
-
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = getClient();
 
   // Use the selected model tier or default to Fast
   const selectedModel = settings.modelTier || ModelTier.FAST;
@@ -21,30 +44,32 @@ export const generateMockup = async (
       const hasComposite = !!settings.compositeImage;
       
       const basePrompt = `
-        You are an expert product photographer using a ${settings.cameraAngle || 'Standard'} lens.
+        you are an expert product photographer using a ${settings.cameraAngle?.toLowerCase() || 'standard'} lens.
         
-        TASK:
-        Create a photorealistic product mockup.
+        task:
+        create a photorealistic product mockup.
         
-        INPUTS:
+        inputs:
         ${hasComposite 
-          ? '1. COMPOSITE GUIDE (First image): A rough collage showing the exact position of the design on the object. FOLLOW THIS LAYOUT PRECISELY.' 
-          : '1. Design/Artwork (First image) \n 2. Reference Object (Second image)'
+          ? '1. composite guide (first image): a rough collage showing the exact position of the design on the object. follow this layout precisely.' 
+          : '1. design/artwork (first image) \n 2. reference object (second image)'
         }
         
-        REQUIREMENTS:
-        - Warping: The design must wrap perfectly around the object's curves and perspective.
-        - Lighting: Match ${settings.lighting || 'Natural'} lighting. Shadows must fall naturally on the design.
-        - Material: ${settings.material || 'Standard'} finish. ${settings.brandColor ? `Exact Color Hex: ${settings.brandColor}` : ''}.
-        - Blend: ${settings.blendStrength || 85}% opacity.
-        - Depth of Field: ${settings.depthOfField || 'Auto'}.
-        ${settings.removeBackground ? '- IMPORTANT: The design image has a background that should be treated as TRANSPARENT. Extract the logo/subject only.' : ''}
+        requirements:
+        - warping: the design must wrap perfectly around the object's curves and perspective.
+        - lighting: match ${settings.lighting?.toLowerCase() || 'natural'} lighting. ${settings.lighting === 'Directional' ? `primary light source azimuth: ${settings.lightAngle || 0} degrees, shadow softness: ${settings.shadowSoftness || 50}%.` : ''} shadows must fall naturally on the design.
+        - material: ${settings.material?.toLowerCase() || 'standard'} finish. ${settings.material === 'Metallic Foil' ? 'use high-contrast reflective highlights.' : ''} ${settings.material === 'Embossed' ? 'apply a physical 3d elevation effect to the design edges.' : ''} ${settings.material === 'Debossed' ? 'apply a physical 3d recession effect into the material.' : ''}
+        - brand identity: ${settings.brandColor ? `synthesize the primary object color using hex: ${settings.brandColor}.` : ''}
+        - blend: ${settings.blendStrength || 85}% opacity.
+        - depth of field: ${settings.depthOfField?.toLowerCase() || 'auto'}.
+        ${settings.maskImage ? '- masked inpainting: an inpainting mask is provided. only modify the content within the masked area.' : ''}
+        ${settings.removeBackground ? '- important: the design image has a background that should be treated as transparent. extract the logo/subject only.' : ''}
         
-        USER INSTRUCTIONS: ${settings.prompt || 'None'}
+        user instructions: ${settings.prompt || 'none'}
         
-        ${settings.negativePrompt ? `NEGATIVE PROMPT (AVOID): ${settings.negativePrompt}` : ''}
+        ${settings.negativePrompt ? `negative prompt (avoid): ${settings.negativePrompt}` : ''}
         
-        Output high-fidelity photography.
+        output high-fidelity photography.
       `;
 
       try {
@@ -105,14 +130,12 @@ export const refineMockup = async (
     instruction: string,
     settings: MockupSettings
 ): Promise<string> => {
-  const apiKey = process.env.API_KEY;
-  if (!apiKey) throw new Error("API Key is missing.");
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = getClient();
 
   const prompt = `
-    Edit this image based on the user instruction.
-    Instruction: "${instruction}"
-    Maintain the photorealism and style of the original.
+    edit this image based on the user instruction.
+    instruction: "${instruction}"
+    maintain the photorealism and style of the original.
   `;
   
   // Use the same model setting as the main generation
@@ -150,14 +173,12 @@ export const refineMockup = async (
 };
 
 export const generateReferenceImage = async (prompt: string): Promise<string> => {
-  const apiKey = process.env.API_KEY;
-  if (!apiKey) throw new Error("API Key is missing.");
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = getClient();
   
   const response = await ai.models.generateContent({
     model: 'gemini-2.5-flash-image', 
     contents: {
-      parts: [{ text: `Generate a high-quality, professional product photography background/object. ${prompt}. Ensure it is clean, well-lit, and suitable for placing a logo or design on.` }]
+      parts: [{ text: `generate a high-quality, professional product photography background/object. ${prompt}. ensure it is clean, well-lit, and suitable for placing a logo or design on.` }]
     },
     config: { imageConfig: { aspectRatio: "1:1" } }
   });
@@ -171,15 +192,15 @@ export const generateReferenceImage = async (prompt: string): Promise<string> =>
   throw new Error("Failed to generate scene image.");
 };
 
-export const generateDesignImage = async (prompt: string): Promise<string> => {
-    const apiKey = process.env.API_KEY;
-    if (!apiKey) throw new Error("API Key is missing.");
-    const ai = new GoogleGenAI({ apiKey });
+export const generateDesignImage = async (prompt: string, style?: DesignStyle): Promise<string> => {
+    const ai = getClient();
     
+    const stylePrompt = style ? `Style: ${style}` : 'Style: Flat design, vector style';
+
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash-image', 
       contents: {
-        parts: [{ text: `Generate a high-quality graphic design, logo, or pattern. Style: ${prompt}. Flat design, vector style, white background.` }]
+        parts: [{ text: `generate a high-quality graphic design, logo, or pattern. ${stylePrompt}. context: ${prompt}. white background.` }]
       },
       config: { imageConfig: { aspectRatio: "1:1" } }
     });
@@ -194,9 +215,7 @@ export const generateDesignImage = async (prompt: string): Promise<string> => {
   };
 
 export const createChatSession = (): Chat => {
-  const apiKey = process.env.API_KEY;
-  if (!apiKey) throw new Error("API Key is missing.");
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = getClient();
 
   const updatePromptTool: FunctionDeclaration = {
     name: "updatePromptInstructions",
@@ -214,9 +233,9 @@ export const createChatSession = (): Chat => {
   };
 
   return ai.chats.create({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3-flash-preview',
     config: {
-      systemInstruction: `You are an expert AI assistant for a Mockup Generator app.`,
+      systemInstruction: `you are an expert ai assistant for a mockup generator app.`,
       tools: [{ functionDeclarations: [updatePromptTool] }],
     },
   });

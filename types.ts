@@ -19,7 +19,10 @@ export enum MaterialType {
   MATTE = "Matte",
   GLOSSY = "Glossy",
   METALLIC = "Metallic",
-  FABRIC = "Fabric"
+  FABRIC = "Fabric",
+  FOIL = "Metallic Foil",
+  EMBOSSED = "Embossed",
+  DEBOSSED = "Debossed"
 }
 
 export enum LightingType {
@@ -27,12 +30,13 @@ export enum LightingType {
   STUDIO = "Studio",
   WARM = "Warm",
   COOL = "Cool",
-  NEON = "Neon"
+  NEON = "Neon",
+  DIRECTIONAL = "Directional"
 }
 
 export enum ModelTier {
-  FAST = "gemini-2.5-flash-image", // Nano Banana
-  PRO = "gemini-3-pro-image-preview" // Nano Banana Pro
+  FAST = "gemini-2.5-flash-image",
+  PRO = "gemini-3.1-flash-image-preview"
 }
 
 export enum CameraAngle {
@@ -50,6 +54,16 @@ export enum DepthOfField {
   MACRO = "Macro (Close-up Detail)"
 }
 
+export enum DesignStyle {
+  VECTOR = "Vector Art",
+  MINIMALIST = "Minimalist",
+  HAND_DRAWN = "Hand Drawn Sketch",
+  VINTAGE = "Vintage/Retro",
+  RENDER_3D = "3D Render",
+  ABSTRACT = "Abstract Pattern",
+  TYPOGRAPHY = "Typography"
+}
+
 export type ResolutionType = "1K" | "2K" | "4K";
 
 export interface SpatialTransform {
@@ -64,6 +78,8 @@ export interface MockupSettings {
   prompt: string;
   material?: MaterialType;
   lighting?: LightingType;
+  lightAngle?: number; // 0-360
+  shadowSoftness?: number; // 0-100
   blendStrength?: number;
   modelTier: ModelTier;
   resolution: ResolutionType;
@@ -77,6 +93,7 @@ export interface MockupSettings {
   removeBackground?: boolean;
   transform?: SpatialTransform;
   compositeImage?: string; // The pre-composed base64 image
+  maskImage?: string; // Base64 for selective inpainting
 }
 
 export interface MockupPreset {

@@ -1,5 +1,21 @@
 
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Sparkles, 
+  Settings2, 
+  History as HistoryIcon, 
+  MessageSquare, 
+  Zap, 
+  Crown,
+  Layers,
+  ChevronRight,
+  Monitor,
+  LayoutDashboard,
+  Box,
+  Palette,
+  X
+} from 'lucide-react';
 import { ImageUploader } from './components/ImageUploader';
 import { Button } from './components/Button';
 import { ResultViewer } from './components/ResultViewer';
@@ -52,7 +68,14 @@ const App: React.FC = () => {
   };
 
   const handleGenerate = async () => {
-    if (!designImage || referenceImages.length === 0) return;
+    if (!designImage) {
+      setError("Design image (identity layer) is required.");
+      return;
+    }
+    if (referenceImages.length === 0) {
+      setError("Please provide at least one reference context image.");
+      return;
+    }
 
     setIsGenerating(true);
     setError(null);
@@ -73,7 +96,7 @@ const App: React.FC = () => {
 
     } catch (err: any) {
       console.error(err);
-      setError("Generation failed. " + (err.message || "Please try again."));
+      setError("Generation failed: " + (err.message || "unknown error"));
     } finally {
       setIsGenerating(false);
     }
@@ -82,7 +105,6 @@ const App: React.FC = () => {
   const handleRefine = async (instruction: string) => {
     if (!generatedImages[0]) return;
     
-    // Optimistic UI handled in component, but we can wrap error handling here
     try {
         const refined = await refineMockup(generatedImages[0], instruction, settings);
         const original = generatedImages[0];
@@ -99,6 +121,24 @@ const App: React.FC = () => {
     } catch (err: any) {
         console.error(err);
         setError("Refinement failed: " + err.message);
+    }
+  };
+
+  const handleExportAlpha = async (imageUrl: string) => {
+    setIsGenerating(true);
+    try {
+        const refined = await refineMockup(imageUrl, "remove background and extract the product with its shadow on a transparent background.", settings);
+        setGeneratedImages([refined]);
+        setHistory(prev => [{
+            id: Date.now().toString(),
+            imageUrl: refined,
+            timestamp: Date.now(),
+            originalUrl: imageUrl
+        }, ...prev]);
+    } catch (err: any) {
+        setError("Alpha extraction failed: " + err.message);
+    } finally {
+        setIsGenerating(false);
     }
   };
 
@@ -119,172 +159,231 @@ const App: React.FC = () => {
   const isFormValid = !!designImage && referenceImages.length > 0;
 
   return (
-    <div className="min-h-screen bg-[#05070a] text-slate-200 flex flex-col font-sans selection:bg-indigo-500/30">
-      {/* Background Ambience */}
-      <div className="fixed inset-0 pointer-events-none">
-         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-900/10 rounded-full blur-[128px]"></div>
-         <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-900/10 rounded-full blur-[128px]"></div>
-         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03]"></div>
+    <div className="h-screen bg-[#0b0c0d] text-white flex flex-col font-sans selection:bg-violet-500/30 overflow-hidden">
+      
+      {/* Dynamic Background Effects */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-violet-600/5 blur-[120px] rounded-full"></div>
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-violet-600/5 blur-[120px] rounded-full"></div>
       </div>
 
-      {/* Header */}
-      <header className="border-b border-white/5 bg-[#05070a]/80 backdrop-blur-xl sticky top-0 z-50">
-        <div className="max-w-[1600px] mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-700 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-900/50 ring-1 ring-white/10">M</div>
-            <div>
-              <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400 tracking-tight">
-                Gemini Mockup
-              </h1>
-              <span className="text-[10px] uppercase tracking-widest text-slate-500 font-semibold block -mt-1">Studio Edition</span>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-4">
-             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/5">
-                <div className={`w-1.5 h-1.5 rounded-full ${settings.modelTier === ModelTier.PRO ? 'bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.8)]' : 'bg-green-400'}`}></div>
-                <span className="text-xs font-medium text-slate-400">
-                  {settings.modelTier === ModelTier.PRO ? 'Nano Banana Pro' : 'Flash Active'}
-                </span>
+      {/* Main Content Area */}
+      <div className="flex-1 flex overflow-hidden relative z-10">
+        
+        {/* LEFT SIDEBAR: CONFIG */}
+        <aside className="hidden lg:flex w-[520px] h-full flex-shrink-0 border-r border-white/10 bg-[#08090a] flex flex-col z-20">
+          <div className="flex-1 overflow-y-auto no-scrollbar px-8 py-10 space-y-10">
+             
+             {/* Branding moved to Sidebar */}
+             <div className="flex items-center gap-5 px-2 mb-4">
+                <div 
+                  className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500 to-violet-800 flex items-center justify-center text-white font-bold text-3xl shadow-[0_8px_24px_rgba(124,58,237,0.4)] border border-white/20"
+                >
+                  g
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg font-bold text-white tracking-tight font-display">
+                      studio gemini
+                    </h1>
+                    <div className="px-1.5 py-0.5 rounded-md bg-violet-500 text-[8px] font-black text-white tracking-widest shadow-lg shadow-violet-500/20 uppercase">alpha</div>
+                  </div>
+                  <span className="text-[10px] font-medium tracking-[0.2em] text-white/40 block uppercase">Product Visualization Engine</span>
+                </div>
+             </div>
+
+             <div className="bg-[#121315] p-8 rounded-[32px] border border-white/10 shadow-2xl space-y-8 relative overflow-hidden group/sidebar hover-glow transition-all duration-300">
+                {/* Subtle top light catch */}
+                <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent pointer-events-none" />
+                
+                <div className="flex items-center justify-between relative z-10">
+                  <h2 className="text-[10px] font-bold text-white/70 flex items-center gap-3 tracking-[0.2em] uppercase">
+                     <div className="w-1 h-3 bg-violet-500 rounded-full shadow-[0_0_12px_rgba(139,92,246,0.6)]"></div>
+                     Input Pipeline
+                  </h2>
+                  <Layers size={14} className="text-white/40" />
+                </div>
+                
+                <ImageUploader 
+                  label="Identity Layer"
+description="Upload assets or generate with AI."
+                  fileData={designImage}
+                  onFileSelect={(data) => setDesignImage(data as FileWithPreview)}
+                  onClear={() => setDesignImage(null)}
+                  allowGeneration={true}
+                  isDesignLayer={true}
+                />
+                <ImageUploader 
+                  label="Physical Context"
+description="Reference photo for lighting/perspective."
+                  filesData={referenceImages}
+                  onFileSelect={(data) => {
+                       setReferenceImages(Array.isArray(data) ? data : [data]);
+                       if (settings.compositeImage) {
+                           setSettings(prev => ({...prev, compositeImage: undefined}));
+                       }
+                  }}
+                  onClear={() => setReferenceImages([])}
+                  allowMultiple={true}
+                  allowGeneration={true}
+                  onOpenCanvas={designImage && referenceImages.length > 0 ? () => setIsCanvasOpen(true) : undefined}
+                />
+                
+                <AnimatePresence>
+                  {settings.compositeImage && (
+                      <motion.div 
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0 }}
+                          className="bg-emerald-500/10 border border-emerald-500/20 px-4 py-3 rounded-2xl flex items-center gap-3 text-[10px] font-bold text-emerald-400 tracking-widest shadow-inner"
+                      >
+                          <Zap size={14} />
+                          spatial anchors synchronized
+                      </motion.div>
+                  )}
+                </AnimatePresence>
+             </div>
+
+             <div className="bg-[#121315] p-8 rounded-[32px] border border-white/10 shadow-2xl space-y-8 relative overflow-hidden group/controls transition-all duration-300 hover-glow">
+                {/* Subtle top light catch */}
+                <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-transparent pointer-events-none" />
+                
+                <div className="flex items-center justify-between relative z-10">
+                  <h2 className="text-[10px] font-bold text-white/70 flex items-center gap-3 tracking-[0.2em] uppercase">
+                     <div className="w-1 h-3 bg-violet-500 rounded-full shadow-[0_0_12px_rgba(139,92,246,0.6)]"></div>
+                     Hyper-Parameters
+                  </h2>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 shadow-inner">
+                       <div className={`w-1 h-1 rounded-full ${settings.modelTier === ModelTier.PRO ? 'bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.6)]' : 'bg-emerald-400 animate-pulse'}`}></div>
+                       <span className="text-[8px] font-bold text-white/50 tracking-widest leading-none uppercase">
+                         {settings.modelTier === ModelTier.PRO ? 'Research V3' : 'Turbo Active'}
+                       </span>
+                    </div>
+                    <Settings2 size={14} className="text-white/40" />
+                  </div>
+                </div>
+
+                <div className="relative z-10 space-y-8">
+                  <PresetSelector onSelect={handleApplyPreset} />
+                  <div className="h-px bg-white/5 mx-2" />
+                  <AdvancedControls settings={settings} onChange={setSettings} />
+                </div>
+             </div>
+
+             <div className="pb-10">
+                {/* Footer copy moved here or stay in root footer */}
              </div>
           </div>
-        </div>
-      </header>
+        </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-[1600px] mx-auto w-full px-6 py-8 relative z-10 grid grid-cols-12 gap-8">
-        
-        {/* LEFT PANEL */}
-        <div className="col-span-12 lg:col-span-4 xl:col-span-3 flex flex-col gap-5">
-           
-           <div className="bg-[#101216]/60 backdrop-blur-md p-5 rounded-2xl border border-white/5 shadow-2xl space-y-5">
-              <h2 className="text-sm font-bold text-white uppercase tracking-widest opacity-80 flex items-center gap-2">
-                 <span className="w-1 h-4 bg-indigo-500 rounded-full"></span>
-                 Assets
-              </h2>
-              <ImageUploader 
-                label="Design File"
-                description="Upload logo, pattern, or generate one."
-                fileData={designImage}
-                onFileSelect={(data) => setDesignImage(data as FileWithPreview)}
-                onClear={() => setDesignImage(null)}
-                allowGeneration={true}
-                isDesignLayer={true}
-              />
-              <ImageUploader 
-                label="Target Surface"
-                description="Upload product photo or generate."
-                filesData={referenceImages}
-                onFileSelect={(data) => {
-                     setReferenceImages(Array.isArray(data) ? data : [data]);
-                     // Reset composite if reference changes
-                     if (settings.compositeImage) {
-                         setSettings(prev => ({...prev, compositeImage: undefined}));
-                     }
-                }}
-                onClear={() => setReferenceImages([])}
-                allowMultiple={true}
-                allowGeneration={true}
-                onOpenCanvas={designImage && referenceImages.length > 0 ? () => setIsCanvasOpen(true) : undefined}
-              />
-              {settings.compositeImage && (
-                  <div className="bg-green-500/10 border border-green-500/20 p-2 rounded-lg flex items-center gap-2 text-xs text-green-300">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                      Spatial Position Set
-                  </div>
-              )}
-           </div>
-
-           <div className="bg-[#101216]/60 backdrop-blur-md p-5 rounded-2xl border border-white/5 shadow-2xl space-y-6">
-              <h2 className="text-sm font-bold text-white uppercase tracking-widest opacity-80 flex items-center gap-2">
-                 <span className="w-1 h-4 bg-violet-500 rounded-full"></span>
-                 Studio Controls
-              </h2>
-
-              <PresetSelector onSelect={handleApplyPreset} />
-              <hr className="border-white/5" />
-              <AdvancedControls settings={settings} onChange={setSettings} />
+        {/* RIGHT WORKSPACE: Scrollable */}
+        <section className="flex-1 h-full overflow-y-auto no-scrollbar selection:bg-violet-500/30">
+          
+          {/* Main Workspace Column */}
+          <div className="flex flex-col min-h-full">
+            
+            {/* HERO CANVAS AREA: Full height layout */}
+            <div className="flex-none min-h-screen flex flex-col gap-8 p-8">
               
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-2">Refinement Instructions</label>
-                <textarea
-                  className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-xs text-slate-300 placeholder-slate-700 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500/50 outline-none transition-all resize-none h-20"
-                  placeholder="e.g. adjust lighting to be warmer..."
-                  value={settings.prompt}
-                  onChange={(e) => setSettings({ ...settings, prompt: e.target.value })}
-                />
-              </div>
-           </div>
-        </div>
-
-        {/* MIDDLE/RIGHT PANEL */}
-        <div className="col-span-12 lg:col-span-8 xl:col-span-9 flex flex-col gap-6">
-            <div className="flex items-center justify-between">
-               <div className="flex items-center gap-2">
-                  <span className="text-xl font-light text-slate-400">Project /</span>
-                  <span className="text-xl font-medium text-white">Untitled Mockup</span>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 px-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-3xl font-bold text-white tracking-tight font-display">Render Queue</h2>
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-violet-500/10 text-[9px] font-bold text-violet-400 tracking-widest border border-violet-500/20 uppercase">Synchronized</div>
+                  </div>
+                  <p className="text-[10px] font-medium text-white/30 tracking-[0.2em] uppercase">Engine State: Operational</p>
                </div>
                
-               <div className="flex items-center gap-3">
-                 <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/5 text-xs text-slate-400">
-                    <span>Ratio:</span>
-                    <select 
-                      value={settings.aspectRatio}
-                      onChange={(e) => setSettings({...settings, aspectRatio: e.target.value as AspectRatio})}
-                      className="bg-transparent text-white outline-none cursor-pointer hover:text-indigo-400 transition-colors"
-                    >
-                      {Object.values(AspectRatio).map(r => <option key={r} value={r} className="bg-slate-900">{r}</option>)}
-                    </select>
+               <div className="flex items-center gap-4">
+                 <div className="flex items-center gap-3 bg-white/5 p-1 rounded-2xl border border-white/5 shadow-inner">
+                    {Object.values(AspectRatio).map(r => (
+                      <button 
+                        key={r}
+                        onClick={() => setSettings({...settings, aspectRatio: r})}
+                        className={`px-4 py-2 text-[10px] font-bold tracking-widest rounded-xl transition-fast ${settings.aspectRatio === r ? 'bg-white/10 text-white shadow-inner border border-white/10' : 'text-white/50 hover:text-white hover:bg-white/5'}`}
+                      >
+                        {r.split(':')[0]}
+                      </button>
+                    ))}
                  </div>
 
-                 <Button 
-                    onClick={handleGenerate} 
-                    variant="glow"
-                    size="lg"
-                    disabled={!isFormValid}
-                    isLoading={isGenerating}
-                    className="min-w-[200px]"
-                 >
-                    {isGenerating ? 'Rendering...' : referenceImages.length > 1 ? `Batch Render (${referenceImages.length})` : 'Generate'}
-                 </Button>
-               </div>
+                   <Button 
+                      onClick={handleGenerate} 
+                      variant="glow"
+                      size="lg"
+                      disabled={!isFormValid}
+                      isLoading={isGenerating}
+                      className="min-w-[220px] rounded-2xl h-14"
+                   >
+                      {isGenerating ? 'synthesizing...' : referenceImages.length > 1 ? `batch render (${referenceImages.length})` : 'ignite engine'}
+                   </Button>
+                 </div>
+              </div>
+
+              {/* Viewport Container */}
+              <div className="flex-1 bg-[#0b0c0d] rounded-[48px] border border-white/5 shadow-[0_0_100px_rgba(0,0,0,0.6)] relative overflow-hidden flex flex-col group/viewport">
+                 <div className="flex-1 relative z-10 flex flex-col">
+                     <AnimatePresence>
+                       {error && (
+                        <motion.div 
+                          initial={{ opacity: 0, y: -20, x: '-50%' }}
+                          animate={{ opacity: 1, y: 0, x: '-50%' }}
+                          exit={{ opacity: 0, scale: 0.95, x: '-50%' }}
+                          className="absolute top-10 left-1/2 bg-red-500 text-white px-6 py-4 rounded-2xl flex items-center gap-4 backdrop-blur-2xl z-[70] shadow-3xl border border-white/20"
+                        >
+                          <div className="w-2.5 h-2.5 rounded-full bg-white animate-ping"></div>
+                          <span className="text-[11px] font-bold tracking-widest">{error}</span>
+                          <div className="w-px h-4 bg-white/20 mx-2" />
+                          <button onClick={() => setError(null)} className="hover:bg-white/10 p-1 rounded-full transition-colors"><X size={16} /></button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                    
+                    <ResultViewer 
+                      imageUrl={generatedImages[0] || null} 
+                      originalUrl={history.length > 0 && generatedImages[0] === history[0].imageUrl ? history[0].originalUrl : null}
+                      isGenerating={isGenerating} 
+                      onRefine={(instruction, mask) => {
+                        if (mask) {
+                          setSettings(prev => ({ ...prev, maskImage: mask }));
+                        }
+                        handleRefine(instruction);
+                      }}
+                      onExportAlpha={handleExportAlpha}
+                    />
+                 </div>
+              </div>
             </div>
 
-            <div className="flex-1 bg-[#0a0c10] rounded-3xl border border-white/10 p-1 shadow-2xl relative overflow-hidden flex flex-col min-h-[600px]">
-               <div className="absolute inset-0 opacity-[0.02] pointer-events-none" style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
-               <div className="flex-1 rounded-[20px] overflow-hidden relative z-10 bg-[#05070a]/50 backdrop-blur-sm">
-                   {error && (
-                    <div className="absolute top-6 left-1/2 -translate-x-1/2 bg-red-500/10 border border-red-500/20 text-red-200 px-4 py-3 rounded-xl flex items-center gap-3 backdrop-blur-md z-50 shadow-xl">
-                      <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
-                      <span className="text-sm font-medium">{error}</span>
-                      <button onClick={() => setError(null)} className="hover:text-white"><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
-                    </div>
-                  )}
-                  
-                  <ResultViewer 
-                    imageUrl={generatedImages[0] || null} 
-                    originalUrl={history.length > 0 && generatedImages[0] === history[0].imageUrl ? history[0].originalUrl : null}
-                    isGenerating={isGenerating} 
-                    onRefine={handleRefine}
+            {/* MEMORY BANK: Appears below the fold */}
+            <div className="flex-none p-8 pt-0">
+              <motion.div 
+                layout
+                className="bg-[#121315] p-8 rounded-[48px] border border-white/10 shadow-2xl hover-glow transition-all duration-300"
+              >
+                  <HistoryList 
+                    items={history}
+                    currentImage={generatedImages[0] || null}
+                    onSelect={handleSelectHistory}
                   />
-               </div>
+              </motion.div>
             </div>
 
-            <div className="bg-[#101216]/40 backdrop-blur-md p-4 rounded-2xl border border-white/5">
-                <HistoryList 
-                  items={history}
-                  currentImage={generatedImages[0] || null}
-                  onSelect={handleSelectHistory}
-                />
-            </div>
-        </div>
-      </main>
-      
-      <footer className="border-t border-white/5 py-6">
-         <div className="max-w-7xl mx-auto px-6 text-center text-slate-600 text-xs tracking-wider">
-            GEMINI MOCKUP STUDIO &copy; {new Date().getFullYear()}
-         </div>
-      </footer>
+            <footer className="mt-auto border-t border-white/5 py-8 px-8">
+               <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="text-[9px] font-bold text-[#A0A0A5]/40 tracking-[0.3em]">
+                     gemini mockup lab &copy; {new Date().getFullYear()} / precision synthesis
+                  </div>
+                  <div className="flex items-center gap-8">
+                     <button className="text-[9px] font-bold text-[#a8c7fa]/20 tracking-widest hover:text-white transition-colors">node status: secure</button>
+                     <button className="text-[9px] font-bold text-[#a8c7fa]/20 tracking-widest hover:text-white transition-colors">api docs</button>
+                  </div>
+               </div>
+            </footer>
+          </div>
+        </section>
+      </div>
       
       <ChatBot 
         generatedImage={generatedImages[0] || null}
@@ -292,14 +391,16 @@ const App: React.FC = () => {
       />
 
       {/* Canvas Modal */}
-      {isCanvasOpen && designImage && referenceImages[0] && (
-          <CanvasEditor 
-              designImage={designImage} 
-              referenceImage={referenceImages[0]} 
-              onSave={handleCanvasSave}
-              onCancel={() => setIsCanvasOpen(false)}
-          />
-      )}
+      <AnimatePresence>
+        {isCanvasOpen && designImage && referenceImages[0] && (
+            <CanvasEditor 
+                designImage={designImage} 
+                referenceImage={referenceImages[0]} 
+                onSave={handleCanvasSave}
+                onCancel={() => setIsCanvasOpen(false)}
+            />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

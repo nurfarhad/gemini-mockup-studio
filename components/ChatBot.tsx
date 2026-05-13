@@ -1,4 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Send, 
+  Sparkles, 
+  X, 
+  MessageSquare, 
+  Search, 
+  Bot, 
+  User, 
+  Loader2,
+  ChevronDown,
+  Wand2
+} from 'lucide-react';
 import { Chat } from "@google/genai";
 import { createChatSession } from '../services/geminiService';
 
@@ -15,7 +28,7 @@ interface ChatBotProps {
 export const ChatBot: React.FC<ChatBotProps> = ({ generatedImage, onUpdateSettings }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'model', text: "Hi! I can help you build the perfect prompt, critique your mockup, or generate a scene description. How can I assist?" }
+    { role: 'model', text: "systems online. i'm your creative co-pilot. i can refine prompts, analyze compositions, or generate new context vectors. how shall we begin?" }
   ]);
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -23,21 +36,18 @@ export const ChatBot: React.FC<ChatBotProps> = ({ generatedImage, onUpdateSettin
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Initialize chat session
     try {
       chatSessionRef.current = createChatSession();
     } catch (e) {
-      console.error("Failed to initialize chat session", e);
+      console.error("Agent initialization failed", e);
     }
   }, []);
 
   useEffect(() => {
-    scrollToBottom();
+    if (isOpen) {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, isOpen]);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
 
   const handleToolCall = (functionCalls: any[]) => {
     for (const call of functionCalls) {
@@ -47,7 +57,7 @@ export const ChatBot: React.FC<ChatBotProps> = ({ generatedImage, onUpdateSettin
          return {
             id: call.id,
             name: call.name,
-            response: { result: "Prompt updated successfully in the app." }
+            response: { result: "Neural instructions synchronized with workspace." }
          };
       }
     }
@@ -68,12 +78,8 @@ export const ChatBot: React.FC<ChatBotProps> = ({ generatedImage, onUpdateSettin
 
     try {
       let result;
-      
-      // If image context provided (e.g. critique), send it
       if (imageContext) {
-        // Strip the data:image/png;base64, part if present
         const base64Data = imageContext.split(',')[1] || imageContext;
-        
         result = await chatSessionRef.current.sendMessage({
           message: {
              parts: [
@@ -86,26 +92,23 @@ export const ChatBot: React.FC<ChatBotProps> = ({ generatedImage, onUpdateSettin
         result = await chatSessionRef.current.sendMessage({ message: textToSend });
       }
 
-      // Check for function calls
       const calls = result.functionCalls;
       if (calls && calls.length > 0) {
         const toolResponse = handleToolCall(calls);
         if (toolResponse) {
-             // Send tool response back to model
              const result2 = await chatSessionRef.current.sendToolResponse({
                 functionResponses: [toolResponse]
              });
-             const finalText = result2.text || "I've updated the settings for you.";
+             const finalText = result2.text || "directives applied to rendering engine.";
              setMessages(prev => [...prev, { role: 'model', text: finalText }]);
         }
       } else {
-         const responseText = result.text || "I'm sorry, I couldn't generate a response.";
+         const responseText = result.text || "request processed, no output changes detected.";
          setMessages(prev => [...prev, { role: 'model', text: responseText }]);
       }
-
     } catch (error) {
-      console.error("Chat error:", error);
-      setMessages(prev => [...prev, { role: 'model', text: "Sorry, I encountered an error. Please try again." }]);
+      console.error("Agent error:", error);
+      setMessages(prev => [...prev, { role: 'model', text: "link unstable. please re-issue command." }]);
     } finally {
       setIsLoading(false);
     }
@@ -113,133 +116,151 @@ export const ChatBot: React.FC<ChatBotProps> = ({ generatedImage, onUpdateSettin
 
   const handleCritique = () => {
     if (!generatedImage) return;
-    handleSendMessage("Please critique this mockup. How can I improve the perspective, lighting, or realism? Suggest specific prompt improvements.", generatedImage);
+    handleSendMessage("analyze this output for physical accuracy—perspective, lighting, and material cohesion. suggest prompt refinements.", generatedImage);
   };
 
   const handleStartBuilder = () => {
-    handleSendMessage("I want to build a prompt. Please ask me about the product, material, lighting, and mood step-by-step.");
+    handleSendMessage("initiate creative briefing. guide me through product context, material science, and ambient lighting parameters.");
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end pointer-events-none">
-      {/* Chat Window */}
-      <div 
-        className={`
-          pointer-events-auto
-          bg-[#1e1f20] border border-[#444746] rounded-2xl shadow-2xl shadow-black/50 overflow-hidden
-          transition-all duration-300 ease-in-out origin-bottom-right
-          flex flex-col
-          ${isOpen ? 'w-[360px] h-[550px] opacity-100 scale-100 mb-4' : 'w-[360px] h-0 opacity-0 scale-90 mb-0'}
-        `}
-      >
-        {/* Header */}
-        <div className="bg-[#0b0f19] p-4 border-b border-[#444746] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-            <h3 className="font-semibold text-[#e3e3e3]">Gemini Assistant</h3>
-          </div>
-          <button 
-            onClick={() => setIsOpen(false)}
-            className="text-[#c4c7c5] hover:text-white transition-colors"
+    <div className="fixed bottom-8 right-8 z-[100] flex flex-col items-end pointer-events-none">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95, y: 20, transformOrigin: 'bottom right' }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="pointer-events-auto w-[400px] h-[600px] bg-[#0b0c0d]/90 backdrop-blur-2xl border border-white/5 rounded-[32px] shadow-[0_32px_64px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col mb-6"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="bg-[#13161b] p-2 flex gap-2 overflow-x-auto border-b border-[#444746] custom-scrollbar">
-           <button 
-             onClick={handleStartBuilder}
-             className="whitespace-nowrap px-3 py-1.5 rounded-full bg-[#1a73e8]/10 text-[#a8c7fa] text-xs font-medium border border-[#1a73e8]/20 hover:bg-[#1a73e8]/20 transition-colors"
-           >
-             ✨ Prompt Builder
-           </button>
-           {generatedImage && (
-             <button 
-               onClick={handleCritique}
-               className="whitespace-nowrap px-3 py-1.5 rounded-full bg-[#1a73e8]/10 text-[#a8c7fa] text-xs font-medium border border-[#1a73e8]/20 hover:bg-[#1a73e8]/20 transition-colors"
-             >
-               🔍 Critique Result
-             </button>
-           )}
-        </div>
-
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#1e1f20]">
-          {messages.map((msg, idx) => (
-            <div 
-              key={idx} 
-              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
-              <div 
-                className={`
-                  max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap
-                  ${msg.role === 'user' 
-                    ? 'bg-[#1a73e8] text-white rounded-br-sm' 
-                    : 'bg-[#0b0f19] text-[#e3e3e3] rounded-bl-sm border border-[#444746]'
-                  }
-                `}
+            {/* Header */}
+            <div className="p-6 border-b border-white/5 flex items-center justify-between bg-gradient-to-r from-violet-500/10 to-transparent">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-violet-600/20 flex items-center justify-center text-violet-400 border border-violet-500/20">
+                    <Bot size={20} />
+                </div>
+                <div>
+                    <h3 className="text-xs font-bold text-white tracking-[0.2em] font-display uppercase">Creative Agent</h3>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)] animate-pulse"></div>
+                        <span className="text-[9px] font-bold text-emerald-500 tracking-widest uppercase">Active Link</span>
+                    </div>
+                </div>
+              </div>
+              <button 
+                onClick={() => setIsOpen(false)}
+                className="p-2 hover:bg-white/5 rounded-xl text-[#A0A0A5] transition-colors"
               >
-                {msg.text}
-              </div>
+                <X size={18} />
+              </button>
             </div>
-          ))}
-          {isLoading && (
-            <div className="flex justify-start">
-              <div className="bg-[#0b0f19] border border-[#444746] rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5">
-                <div className="w-2 h-2 bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                <div className="w-2 h-2 bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                <div className="w-2 h-2 bg-slate-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-              </div>
+
+            {/* Quick Directives */}
+            <div className="px-4 py-3 bg-white/5 flex gap-2 overflow-x-auto no-scrollbar border-b border-white/5">
+               <button 
+                 onClick={handleStartBuilder}
+                 className="flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-[10px] font-bold tracking-widest shadow-xl shadow-[#1a73e8]/20"
+               >
+                 <Sparkles size={14} />
+                 prompt builder
+               </button>
+               {generatedImage && (
+                 <button 
+                   onClick={handleCritique}
+                   className="flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 text-white text-[10px] font-bold tracking-widest border border-white/10"
+                 >
+                   <Search size={14} />
+                   critique viewport
+                 </button>
+               )}
             </div>
-          )}
-          <div ref={messagesEndRef} />
-        </div>
 
-        {/* Input Area */}
-        <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="p-3 bg-[#0b0f19] border-t border-[#444746]">
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Type your message..."
-              className="flex-1 bg-[#1e1f20] border border-[#444746] text-white text-sm rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1a73e8] placeholder-[#c4c7c5]"
-            />
-            <button 
-              type="submit"
-              disabled={isLoading || !inputText.trim()}
-              className="bg-[#1a73e8] hover:bg-[#155db5] disabled:opacity-50 disabled:cursor-not-allowed text-white p-2.5 rounded-xl transition-colors"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
-              </svg>
-            </button>
-          </div>
-        </form>
-      </div>
+            {/* Messages */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar bg-black/20">
+              {messages.map((msg, idx) => (
+                <motion.div 
+                  initial={{ opacity: 0, x: msg.role === 'user' ? 10 : -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  key={idx} 
+                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div className={`flex gap-3 max-w-[85%] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                    <div className={`flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center ${msg.role === 'user' ? 'bg-[#1a73e8]/20 text-[#1a73e8]' : 'bg-white/5 text-violet-300'}`}>
+                        {msg.role === 'user' ? <User size={14} /> : <Bot size={14} />}
+                    </div>
+                    <div 
+                        className={`
+                        p-4 text-xs font-medium leading-relaxed rounded-2xl shadow-sm
+                        ${msg.role === 'user' 
+                            ? 'bg-[#1a73e8] text-white rounded-tr-none' 
+                            : 'bg-[#17181a] text-violet-300 rounded-tl-none border border-white/5'
+                        }
+                        `}
+                    >
+                        {msg.text}
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+              {isLoading && (
+                <div className="flex justify-start">
+                   <div className="flex gap-3 max-w-[85%]">
+                        <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-[#a8c7fa]">
+                            <Bot size={14} />
+                        </div>
+                        <div className="bg-[#17181a] border border-white/5 rounded-2xl rounded-tl-none px-5 py-3 flex items-center gap-2 shadow-inner">
+                            <Loader2 size={14} className="animate-spin text-violet-500" />
+                            <span className="text-[10px] font-bold text-violet-400/40 tracking-widest uppercase">Processing</span>
+                        </div>
+                   </div>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
 
-      {/* Toggle Button */}
+            {/* Terminal Input */}
+            <div className="p-6 bg-[#0b0c0d] border-t border-white/5">
+              <form 
+                onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} 
+                className="relative group/input"
+              >
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder="issue directive..."
+                  className="w-full bg-[#17181a] border border-white/5 text-sm text-white rounded-2xl py-4 pl-5 pr-14 focus:outline-none focus:ring-1 focus:ring-[#1a73e8]/40 transition-all shadow-inner placeholder-[#A0A0A5]"
+                />
+                <button 
+                  type="submit"
+                  disabled={isLoading || !inputText.trim()}
+                  className="absolute right-2 top-2 bottom-2 w-10 flex items-center justify-center bg-[#1a73e8] text-white rounded-xl hover:bg-violet-400 transition-all disabled:opacity-30"
+                >
+                  <Send size={16} />
+                </button>
+              </form>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={`
           pointer-events-auto
-          group flex items-center justify-center
-          w-14 h-14 rounded-full shadow-lg shadow-blue-900/30
-          transition-all duration-300 transform hover:scale-105 active:scale-95
-          ${isOpen ? 'bg-[#1e1f20] text-[#c4c7c5] rotate-90 border border-[#444746]' : 'bg-[#1a73e8] text-white hover:bg-[#155db5] rotate-0'}
+          relative w-16 h-16 rounded-[24px] shadow-3xl flex items-center justify-center 
+          transition-fast group overflow-hidden
+          ${isOpen ? 'bg-[#0b0c0d] border border-white/10 hover:bg-white/5' : 'bg-[#1a73e8] border border-white/20 hover:bg-violet-400'}
         `}
       >
+        <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent group-hover:opacity-100 opacity-0 transition-opacity" />
         {isOpen ? (
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <X size={24} className="text-[#a8c7fa]" />
         ) : (
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-7 h-7">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
-          </svg>
+          <div className="relative">
+            <MessageSquare size={24} className="text-white" />
+            <div className="absolute -top-1 -right-1 w-3 h-3 bg-white rounded-full border-2 border-[#1a73e8] animate-pulse shadow-[0_0_10px_rgba(255,255,255,0.8)]"></div>
+          </div>
         )}
       </button>
     </div>

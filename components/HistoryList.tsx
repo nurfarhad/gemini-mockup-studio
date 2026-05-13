@@ -1,4 +1,6 @@
 import React from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { History as HistoryIcon, Clock, Layers } from 'lucide-react';
 import { MockupHistoryItem } from '../types';
 
 interface HistoryListProps {
@@ -11,44 +13,61 @@ export const HistoryList: React.FC<HistoryListProps> = ({ items, onSelect, curre
   if (items.length === 0) return null;
 
   return (
-    <div className="w-full animate-fade-in">
-      <div className="flex items-center justify-between mb-3 px-1">
-        <h3 className="text-lg font-semibold text-[#e3e3e3] flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-[#1a73e8]">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          History
+    <div className="w-full">
+      <div className="flex items-center justify-between mb-8 px-1">
+        <h3 className="text-sm font-bold text-white flex items-center gap-3 tracking-[0.2em] uppercase font-display">
+          <HistoryIcon size={18} className="text-violet-500" />
+          Memory Bank
         </h3>
-        <span className="text-xs text-[#c4c7c5] font-medium">{items.length} items</span>
+        <div className="flex items-center gap-2.5 bg-violet-600/10 px-3 py-1 rounded-full border border-violet-500/20">
+            <Layers size={10} className="text-violet-400" />
+            <span className="text-[10px] text-violet-400 font-bold tracking-widest uppercase">{items.length} units</span>
+        </div>
       </div>
       
-      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
-        {items.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => onSelect(item)}
-            className={`
-              relative group aspect-square rounded-xl overflow-hidden border-2 transition-all duration-200
-              ${currentImage === item.imageUrl 
-                ? 'border-[#1a73e8] ring-2 ring-[#1a73e8]/30 ring-offset-1 ring-offset-[#0b0f19]' 
-                : 'border-[#444746] hover:border-[#1a73e8] bg-[#1e1f20]'
-              }
-            `}
-            title={`Generated at ${new Date(item.timestamp).toLocaleTimeString()}`}
-          >
-            <img 
-              src={item.imageUrl} 
-              alt={`History item ${item.id}`}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-            />
-            <div className={`absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors ${currentImage === item.imageUrl ? 'bg-[#1a73e8]/10' : ''}`} />
-            
-            {/* Active Indicator */}
-            {currentImage === item.imageUrl && (
-              <div className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#1a73e8] shadow-lg shadow-[#1a73e8]/50"></div>
-            )}
-          </button>
-        ))}
+      <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-10 gap-6">
+        <AnimatePresence mode="popLayout">
+          {items.map((item, index) => (
+            <motion.button
+              key={item.id}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ delay: index * 0.03, type: "spring", stiffness: 400, damping: 25 }}
+              onClick={() => onSelect(item)}
+              layoutId={item.id}
+              className={`
+                relative group aspect-square rounded-[24px] overflow-hidden border transition-all duration-300
+                ${currentImage === item.imageUrl 
+                  ? 'border-violet-500 ring-4 ring-violet-500/20 bg-violet-500/10 shadow-[0_0_32px_rgba(124,58,237,0.3)]' 
+                  : 'border-white/10 bg-[#08090a] hover:border-white/20 hover:bg-white/[0.08] shadow-inner'
+                }
+              `}
+              title={`Generated at ${new Date(item.timestamp).toLocaleTimeString()}`}
+            >
+              {/* Top Light Catch Overlay */}
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.08] to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+              
+              <img 
+                src={item.imageUrl} 
+                alt={`History item ${item.id}`}
+                className="w-full h-full object-cover transition-all duration-500 grayscale opacity-40 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-110"
+              />
+              <div className={`absolute inset-0 bg-gradient-to-t from-black/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity`} />
+              
+              {/* Active Indicator */}
+              {currentImage === item.imageUrl ? (
+                <div className="absolute inset-0 flex items-center justify-center bg-violet-500/10 active-glow">
+                   <div className="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_20px_rgba(255,255,255,1)]"></div>
+                </div>
+              ) : (
+                <div className="absolute bottom-3 right-3 text-white/20 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Clock size={12} />
+                </div>
+              )}
+            </motion.button>
+          ))}
+        </AnimatePresence>
       </div>
     </div>
   );
